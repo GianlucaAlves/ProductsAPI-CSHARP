@@ -1,76 +1,75 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using ProductsAPI.Data;
 using ProductsAPI.Models;
 
 namespace ProductsAPI.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-    public class ProductsController : ControllerBase
-    {
-    private static List<Product> _products = new List<Product>
-        {
-            new Product {Id = 1, Name = "Laptop", Price = 3500.00},
-            new Product {Id = 2, Name = "Mouse", Price = 89.90},
-            new Product {Id = 3, Name = "Keyboard", Price = 250.00}
-        };
+public class ProductsController : ControllerBase
+{
+    private readonly AppDbContext _context;
 
-    [HttpGet]
-    public IActionResult GetAll()
+    public ProductsController(AppDbContext context)
     {
-        return Ok(_products);
+        _context = context;
     }
 
-    [HttpGet("{id}")]
-    public IActionResult GetById(int id)
+    // GET: api/products
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<Product>>> GetAll()
     {
-        var product = _products.FirstOrDefault(p => p.Id == id);
+        return await _context.Products.ToListAsync();
+    }
+
+    // GET: api/products/1
+    [HttpGet("{id}")]
+    public async Task<ActionResult<Product>> GetById(int id)
+    {
+        var product = await _context.Products.FindAsync(id);
 
         if (product == null)
-        {
             return NotFound();
-        }
 
-        return Ok(product);
-         
+        return product;
     }
 
+    // POST: api/products
     [HttpPost]
-    public IActionResult Create(Product product)
+    public async Task<ActionResult<Product>> Create(Product product)
     {
-        product.Id = _products.Max(p => p.Id) + 1;
-        _products.Add(product);
+        _context.Products.Add(product);
+        await _context.SaveChangesAsync();
+
         return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
     }
 
+    // PUT: api/products/1
     [HttpPut("{id}")]
-    public IActionResult Update(int id, Product updatedProduct)
+    public async Task<IActionResult> Update(int id, Product product)
     {
-        var product = _products.FirstOrDefault(p => p.Id == id);
+        if (id != product.Id)
+            return BadRequest();
 
-        if(product == null)
-        {
-            return NotFound();
-        }
+        _context.Entry(product).State = EntityState.Modified;
+        await _context.SaveChangesAsync();
 
-        product.Name = updatedProduct.Name;
-        product.Price = updatedProduct.Price;
-
-        return Ok(product);
+        return NoContent();
     }
 
+    // DELETE: api/products/1
     [HttpDelete("{id}")]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
-        var product = _products.FirstOrDefault(p => p.Id == id);
+        var product = await _context.Products.FindAsync(id);
 
-        if(product == null)
-        {
+        if (product == null)
             return NotFound();
-        }
 
-        _products.Remove(product);
+        _context.Products.Remove(product);
+        await _context.SaveChangesAsync();
 
         return NoContent();
     }
 }
-
